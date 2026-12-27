@@ -40,6 +40,12 @@ FF120およびエスターマン視野検査の周辺視野測定に対応。
 - 半盲境界線（0°, 90°, 180°, 270°）の自動除外
 - 検査タイプのワンクリック切り替え
 
+### 3. 参考クラス計算 (`class-estimation.html`)
+
+MDF（Medical Diagnostics Form）の視力と視野の値から、IBTA Classification Rules and Procedures 2024 v2 の基準に当てはめた参考クラスを表示します。NF、country representative、tournament manager向けです。
+
+ここで予測されるクラスは、あくまでも国内大会の業務を補助するためのサンプルです。国際大会でのクラスを保証するものではありません。
+
 ## 🚀 クイックスタート
 
 ### Webで使う（インストール不要）
@@ -117,6 +123,11 @@ VIClassificationField/
 ├── ff120-coordinates.js      # FF120/Esterman座標データ
 ├── ff120-calculator.js       # 周辺視野ツール 計算ロジック
 │
+├── class-estimation.html     # 参考クラス計算 メインHTML
+├── class-estimation-core.js  # 参考クラス計算 視力の換算とクラスの判定
+│
+├── field-diameter.js         # 最大直径の計算（3つのページで共通）
+│
 ├── field_test_stimuli.pdf    # 視野検査の刺激配置資料
 │
 └── README.md                 # このファイル
@@ -124,17 +135,19 @@ VIClassificationField/
 
 ## 📐 計算アルゴリズム
 
-### 中心視野ツール（ハンフリー）
-1. オンの測定点を中心に正方形領域を作成（10-2は±1度、30-2は±3度）
-2. すべての正方形をマージして連続領域を生成
-3. 固視点を通る直線を0.25度刻みで生成（半盲境界線を除外）
-4. 各直線と視野領域の交点を計算し、最大直径を特定
+最大直径の計算は `field-diameter.js` にまとめてあり、3つのページで共通です。
 
-### 周辺視野ツール（FF120/Esterman）
-1. 各方向で最近傍補間により境界点を計算
-2. 境界点から閉じたポリゴンを生成
-3. 固視点を通る直線を0.5度刻みで生成（半盲境界線を除外）
-4. 各直線と境界ポリゴンの交点を計算し、最大直径を特定
+### ハンフリー
+1. オンの測定点を中心に正方形領域を作成（10-2は±1度、30-2は±3度）
+2. 固視点を通る直線を0.25度刻みで生成（半盲境界線を除外）
+3. 各直線のうち正方形領域に入る長さを合計し、最大のものを最大直径とする
+
+### FF120/Esterman
+1. 各位置を最も近い測定点の結果とみなす（半径60度まで）
+2. 固視点を通る直線を0.5度刻みで生成（半盲境界線を除外）
+3. 各直線のうち見える領域に入る長さを合計し、最大のものを最大直径とする
+
+どちらも、途中の見えない部分は長さに含めません。Turf.js は見える領域の描画だけに使います。
 
 ## 🔧 半盲境界線除外機能
 
@@ -197,8 +210,10 @@ VIClassificationField/
 `central-data.js` の `HUMPHREY_10_2_POINTS` または `HUMPHREY_30_2_POINTS` を編集
 
 **計算パラメータの調整**
-`central-calculator.js` の `calculateMaxDiameter()` 関数内:
+`field-diameter.js`（3つのページに反映されます）:
 - 角度刻み（デフォルト0.25度）
+
+`central-data.js` の `TEST_CONFIGS`:
 - 正方形領域のサイズ
 
 ### 周辺視野ツールのカスタマイズ
@@ -207,9 +222,8 @@ VIClassificationField/
 `ff120-coordinates.js` の `FF120_RIGHT_EYE_COORDINATES` 配列を実際のデータで置き換え
 
 **計算パラメータの調整**
-`ff120-calculator.js` の関連関数:
+`field-diameter.js`（3つのページに反映されます）:
 - 角度刻み（デフォルト0.5度）
-- 最近傍補間の距離閾値
 
 ## 📚 参考資料
 
@@ -237,6 +251,12 @@ MIT License
 - [ ] Goldmann視野検査の追加
 
 ## 📝 バージョン履歴
+
+- **2.2** (2026年12月)
+  - 10-2の測定点を72点から68点に修正（(±9, ±3) の4点を削除）
+  - 最大直径の計算を `field-diameter.js` にまとめ、すべてのページで共通化
+  - 中心視野ツールで、半盲境界線の除外が2026年6月の変更で外れていたのを修正
+  - 参考クラス計算 (`class-estimation.html`) を追加
 
 - **2.1** (2026年10月)
   - 旧リポジトリ VI-Classification-Tool を本リポジトリ（VIClassificationField）に統合

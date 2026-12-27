@@ -64,6 +64,8 @@ select{font:inherit;width:100%;max-width:330px;min-height:50px;padding:6px 10px;
 .lead{font-weight:650;margin:0 0 12px}
 dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}dt{font-weight:650}dd{margin:0;font-variant-numeric:tabular-nums}
 #notes{margin:14px 0 0;padding:0 0 0 20px}#notes li{margin:0 0 8px}
+.samp{font-weight:700;margin:0 0 14px;padding:12px 14px;border:3px solid var(--warn);border-radius:6px;background:var(--bg)}
+.samp.first{display:none}
 .disc{border-top:2px solid var(--line);margin:16px 0 14px;padding-top:12px}
 .crit{padding-block:26px 46px}
 table{border-collapse:collapse;width:100%;max-width:760px;font-variant-numeric:tabular-nums}
@@ -73,7 +75,7 @@ tr.here td,tr.here th{background:var(--panel);font-weight:700}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .crit ul{padding-left:20px;max-width:72ch}
 [hidden]{display:none!important}
-@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);gap:28px}#res{position:static}}
+@media(max-width:860px){.samp.first{display:block;margin:0 0 26px}main{grid-template-columns:minmax(0,1fr);gap:28px}#res{position:static}}
 @media(max-width:560px){.cols{grid-template-columns:minmax(0,1fr)}.cols fieldset+fieldset{border-inline-start:0;border-top:2px solid var(--line)}#vfEyes svg{width:660px;max-width:none;max-height:none}body{font-size:16px}th,td{padding-right:8px}}
 </style>
 </head>
@@ -85,6 +87,7 @@ tr.here td,tr.here th{background:var(--panel);font-weight:700}
 <div class="wrap">
 <main id="tool" hidden>
   <div>
+    <p class="samp first" data-t="samp"></p>
     <section aria-labelledby="h-va">
       <h2 id="h-va" data-t="vaH"></h2>
       <p class="hint" data-t="vaHint"></p>
@@ -111,6 +114,7 @@ tr.here td,tr.here th{background:var(--panel);font-weight:700}
   </div>
   <section id="res" aria-labelledby="h-res" style="margin-top:0">
     <h2 id="h-res" data-t="resH"></h2>
+    <p class="samp" data-t="samp"></p>
     <p class="big" id="big"></p>
     <p class="lead" id="lead"></p>
     <dl id="facts"></dl>
@@ -132,13 +136,14 @@ tr.here td,tr.here th{background:var(--panel);font-weight:700}
 <p id="broken" role="alert">This page did not load completely, so no result can be shown. Reload the page. / ページを最後まで読み込めなかったため、結果を出せません。再読み込みしてください。</p>
 <script src="central-data.js"></script>
 <script src="ff120-coordinates.js"></script>
+<script src="field-diameter.js"></script>
 <script src="class-estimation-core.js"></script>
 <script>
-if (typeof CORE !== 'undefined') {
+if (typeof CORE !== 'undefined' && typeof FieldDiameter !== 'undefined') {
 document.getElementById('broken').hidden = true; document.getElementById('tool').hidden = false;
 const S = {
 en: {
- sep:', ', title:'VI reference class calculator', sub:'Visual acuity and visual field, read against the IBTA Classification Rules and Procedures 2024 v2. For national federations and country representatives: copy the values from sections F and G of the completed Medical Diagnostics Form.',
+ sep:', ', title:'VI reference class calculator', sub:'Visual acuity and visual field, read against the IBTA Classification Rules and Procedures 2024 v2. For national federations (NF), country representatives and tournament managers: copy the values from sections F and G of the completed Medical Diagnostics Form.',
  other:'日本語', otherLang:'ja',
  vaH:'F: Visual acuity', unitL:'Written in', withC:'With correction', number:'Number', choose:'No chart', eyeR:'Right eye', eyeL:'Left eye', eyeB:'Binocular', decimal:'Decimal', fraction:'Fractional', logmar:'LogMAR', cf:'Counting fingers (CF)', hm:'Hand movement (HM)', lp:'Light perception (LP)', nlp:'No light perception (NLP)',
  v_decimal:'For example 0.1', v_fraction:'For example 6/60', v_logmar:'For example 1.0', v_none:'Value',
@@ -163,14 +168,14 @@ en: {
  n_islands:(s,j)=>`The seen areas are separate. Added together they give ${s}°, and the area around fixation alone gives ${j}°. The rules do not say which to use.`,
  n_near:c=>`This is just above ${c}°. Point tests tend to read a little wider than the real field, so confirm it with kinetic perimetry.`,
  e_needSlash:'Write a fraction with a slash, for example 20/200.', e_badNumber:'This is not a number the calculator can read.', e_hasSlash:'This looks like a fraction. Choose Fractional above, or check the value.', e_zero:'Decimal acuity must be above 0. If the form says CF, HM, LP or NLP, choose it from the list.', e_range:'This value is outside the range of visual acuity. Check the number, and how it is written.', e_deg:'Enter a number of degrees from 0 to 200.',
- disc:'This is a non-binding reference. It is not an IBTA sport class and not a provisional class. The national federation decides the national class.',
+ samp:'The class shown here is only a sample, meant as supporting material for running national competitions. It does not guarantee the class a player will have at international competitions.', disc:'It is a non-binding reference. It is not an IBTA sport class and not a provisional class. The national federation decides the national class.',
  copyB:'Copy result', clearB:'Clear all', copied:'Copied.', copyFail:'Copying was blocked by the browser.', cleared:'Cleared.',
  crH:'Criteria used', cClass:'Class', cDec:'Decimal, about', above:'2.7 or more', below:'0.4 or less',
  cr0:'The better of the right and left eye is used. The better acuity and the wider field are combined, even when they are in different eyes.', cr1:'A field under 40° in diameter moves the player up one class, and a field under 10° moves the player up two.', cr2:'No field result moves a player into B1. B1 is decided by acuity alone.', cr3:'Decimal and fraction values are converted to logMAR. Every value is then rounded to one decimal place, because the classes are set in steps of 0.1.', cr4:'Counting fingers and hand movement are read as B2. Light perception and no light perception are read as B1.',
- priv:'Everything is calculated in this browser. Nothing is sent or stored. Do not enter names.', src:'The test points are read from the visual field diameter tools.'
+ priv:'Everything is calculated in this browser. Nothing is sent or stored. Do not enter names.', src:'The test points and the diameter calculation are shared with the visual field diameter tools.'
 },
 ja: {
- sep:'、', title:'視覚障害 参考クラス計算', sub:'視力と視野を、IBTA Classification Rules and Procedures 2024 v2 の基準に当てはめます。各国の競技団体や国の代表者が、記入済みのMedical Diagnostics FormのF欄とG欄の値を写して使います。',
+ sep:'、', title:'視覚障害 参考クラス計算', sub:'視力と視野を、IBTA Classification Rules and Procedures 2024 v2 の基準に当てはめます。NF（各国の競技団体）、country representative（国の代表者）、tournament manager（大会運営者）向けです。記入済みのMedical Diagnostics FormのF欄とG欄の値を写して使います。',
  other:'English', otherLang:'en',
  vaH:'F：視力', unitL:'表記（Written in）', withC:'矯正視力（With correction）', number:'数値', choose:'図なし', eyeR:'右眼', eyeL:'左眼', eyeB:'両眼', decimal:'小数視力', fraction:'分数視力', logmar:'LogMAR', cf:'指数弁（CF）', hm:'手動弁（HM）', lp:'光覚弁（LP）', nlp:'光覚なし（NLP）',
  v_decimal:'例：0.1', v_fraction:'例：6/60', v_logmar:'例：1.0', v_none:'値',
@@ -195,11 +200,11 @@ ja: {
  n_islands:(s,j)=>`見える範囲が分かれています。合計すると${s}度、固視点を含む範囲だけでは${j}度です。どちらを使うかは規程にありません。`,
  n_near:c=>`${c}度をわずかに超えています。点で測る検査は実際の視野より少し広く出やすいため、動的視野検査で確かめてください。`,
  e_needSlash:'分数は 20/200 のように「/」を入れてください。', e_badNumber:'数値として読み取れません。', e_hasSlash:'分数のようです。上で分数視力を選ぶか、値を確かめてください。', e_zero:'小数視力は0より大きい値です。CF、HM、LP、NLPと書かれているときは一覧から選んでください。', e_range:'視力としてあり得ない範囲です。数値と種類を確認してください。', e_deg:'0から200までの角度を入れてください。',
- disc:'拘束力のない参考結果です。IBTAのクラスでもprovisional classでもありません。国内クラスは各国の競技団体が決めます。',
+ samp:'ここで予測されるクラスは、あくまでも国内大会の業務を補助するためのサンプルです。国際大会でのクラスを保証するものではありません。', disc:'拘束力のない参考結果です。IBTAのクラスでもprovisional classでもありません。国内クラスは各国の競技団体が決めます。',
  copyB:'結果をコピー', clearB:'すべて消す', copied:'コピーしました。', copyFail:'ブラウザがコピーを許可しませんでした。', cleared:'消去しました。',
  crH:'使っている基準', cClass:'クラス', cDec:'小数視力の目安', above:'2.7以上', below:'0.4以下',
  cr0:'右眼と左眼のうち良いほうを使います。良いほうの視力と広いほうの視野を、左右の眼が違っても組み合わせます。', cr1:'視野の直径が40度未満なら1段階、10度未満なら2段階、上のクラスになります。', cr2:'視野でB1になることはありません。B1は視力だけで決まります。', cr3:'小数・分数視力はlogMARに換算します。クラスの基準が0.1単位なので、すべての値を小数1桁に四捨五入してから当てはめます。', cr4:'指数弁と手動弁はB2、光覚弁と光覚なしはB1として扱います。',
- priv:'計算はすべてこのブラウザ内で行い、送信も保存もしません。氏名は入力しないでください。', src:'測定点の配置は、視野の最大直径ツールから読み込んでいます。'
+ priv:'計算はすべてこのブラウザ内で行い、送信も保存もしません。氏名は入力しないでください。', src:'測定点の配置と直径の計算は、視野の最大直径ツールと共通です。'
 }};
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
 const el = (n, a = {}, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.append(e); return e; };
@@ -446,7 +451,7 @@ for (const e of EYES) {
 document.querySelectorAll('[name=unit],[name=eq],[name=mx]').forEach(x => x.onchange = update); $('asb-v').oninput = update;
 $('lang').onclick = () => setLang(L === 'en' ? 'ja' : 'en');
 $('copy').onclick = async () => {
-  const text = [t.title, ...last.filter(Boolean), t.disc, 'IBTA Classification Rules and Procedures 2024 v2'].join('\n');
+  const text = [t.title, ...last.filter(Boolean), t.samp, t.disc, 'IBTA Classification Rules and Procedures 2024 v2'].join('\n');
   try { await navigator.clipboard.writeText(text); $('toast').textContent = t.copied; } catch { $('toast').textContent = t.copyFail; }
 };
 $('clear').onclick = () => {

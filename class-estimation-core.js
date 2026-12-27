@@ -10,8 +10,7 @@ const CORE = (() => {
       return good ? p : null;
     } catch { return null; }
   };
-  // The 10-2 has 68 points. The file also lists (9, 3), (-9, 3), (9, -3) and (-9, -3), which are not part of the test.
-  const P10 = read(() => HUMPHREY_10_2_POINTS.filter(p => !(Math.abs(p.x) === 9 && Math.abs(p.y) === 3)), 68);
+  const P10 = read(() => HUMPHREY_10_2_POINTS, 68);
   const P30 = read(() => HUMPHREY_30_2_POINTS, 76);
   const EST = read(() => getVisualFieldCoordinates('esterman'), 120);
   const FFR = read(() => getVisualFieldCoordinates('ff120-right'), 120);
@@ -28,68 +27,12 @@ const CORE = (() => {
     'ff120l': { pts: FFL, cell: 0, edge: 60, limit: 61 }
   };
   const TESTS = Object.fromEntries(Object.entries(all).filter(([, v]) => v.pts)), MISSING = Object.keys(all).filter(k => !all[k].pts);
-  const EPS = 1e-6;
 
-  // ---------- Geometry: intervals of the line at angle a (through fixation) that lie in one point's cell ----------
-  function squareInterval(p, h, c, s) {           // axis-aligned square of half-width h
-    let lo = -Infinity, hi = Infinity;
-    for (const [d, q] of [[c, p.x], [s, p.y]]) {
-      if (Math.abs(d) < 1e-12) { if (Math.abs(q) > h) return null; continue; }
-      const t1 = (q - h) / d, t2 = (q + h) / d;
-      lo = Math.max(lo, Math.min(t1, t2)); hi = Math.min(hi, Math.max(t1, t2));
-    }
-    return hi - lo > EPS ? [lo, hi] : null;
-  }
-  function nearestInterval(p, pts, R, c, s) {     // part of the line nearer to p than to any other point
-    let lo = -R, hi = R;
-    const pp = p.x * p.x + p.y * p.y;
-    for (const q of pts) {
-      if (q === p) continue;
-      const k = 2 * ((q.x - p.x) * c + (q.y - p.y) * s), m = q.x * q.x + q.y * q.y - pp;   // k t <= m
-      if (Math.abs(k) < 1e-12) { if (m < 0) return null; continue; }
-      if (k > 0) hi = Math.min(hi, m / k); else lo = Math.max(lo, m / k);
-      if (hi - lo <= EPS) return null;
-    }
-    return [lo, hi];
-  }
-  const cache = {};
-  function lines(testId) {                        // per angle: every point's interval, computed once
-    if (cache[testId]) return cache[testId];
-    const T = TESTS[testId], step = T.cell ? 0.25 : 0.5, out = [];
-    for (let i = 1; i * step < 180; i++) {
-      const a = i * step;
-      if (a === 90) continue;                     // horizontal and vertical meridians are left out (hemianopia border)
-      const r = a * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), iv = [];
-      T.pts.forEach((p, k) => {
-        const v = T.cell ? squareInterval(p, T.cell, c, s) : nearestInterval(p, T.pts, T.edge, c, s);
-        if (v) iv.push([v[0], v[1], k]);
-      });
-      iv.sort((u, v) => u[0] - v[0]);
-      out.push({ a, iv, lo: Math.min(...iv.map(v => v[0])), hi: Math.max(...iv.map(v => v[1])) });
-    }
-    return cache[testId] = out;
-  }
-  /* seen: array of booleans, one per point.
-     total  = longest total seen length on one line through fixation (the method of the existing diameter tool)
-     joined = longest single stretch that includes fixation
-     reachesEdge = on some line the seen area runs up to the outer limit of the test */
-  function diameter(testId, seen) {
-    let best = { total: 0, angle: null, segs: [] }, joined = 0, reachesEdge = false;
-    for (const L of lines(testId)) {
-      const segs = [];
-      for (const [lo, hi, k] of L.iv) {
-        if (!seen[k]) continue;
-        const last = segs[segs.length - 1];
-        if (last && lo - last[1] < 1e-4) last[1] = Math.max(last[1], hi); else segs.push([lo, hi]);
-      }
-      if (!segs.length) continue;
-      if (segs[0][0] - L.lo < 1e-4 || L.hi - segs[segs.length - 1][1] < 1e-4) reachesEdge = true;
-      const total = segs.reduce((t, g) => t + g[1] - g[0], 0);
-      if (total > best.total + 1e-9) best = { total, angle: L.a, segs };
-      for (const g of segs) if (g[0] < 1e-4 && g[1] > -1e-4) joined = Math.max(joined, g[1] - g[0]);
-    }
-    return { ...best, joined, reachesEdge, count: seen.filter(Boolean).length };
-  }
+  // ---------- Diameter: field-diameter.js, shared with the diameter tools ----------
+  const diameter = (testId, seen) => {
+    const T = TESTS[testId];
+    return { ...FieldDiameter.measure(T.pts, seen, T.cell ? { half: T.cell } : { radius: T.edge }), count: seen.filter(Boolean).length };
+  };
 
   // ---------- Visual acuity ----------
   const num = t => /^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(t) ? parseFloat(t) : NaN;
@@ -201,5 +144,5 @@ const CORE = (() => {
       eyeByEye: used !== 'B' && sure(vf.R) && sure(vf.L) ? differs([all[Math.min(eye('R'), eye('L'))]]) : null,
       withBinocular: differs(ok(va.B) || ok(vf.B) ? list((ok(va.B) ? va.B : best).cls[0], sure(vf.B) ? vf.B.bands : bands) : null) };
   }
-  return { TESTS, MISSING, diameter, acuity, acuityClass, fieldBands, combine, evaluate, compareAcuity, widerBands, seenFrom, normalise, band, lines };
+  return { TESTS, MISSING, diameter, acuity, acuityClass, fieldBands, combine, evaluate, compareAcuity, widerBands, seenFrom, normalise, band };
 })();

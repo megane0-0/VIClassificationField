@@ -260,12 +260,12 @@ class HumphreyFieldCalculator {
     }
 
     renderVisibleRegion(group, centerX, centerY) {
-        if (!this.result || !this.result.visibleRegion) {
+        if (!this.result) {
             return;
         }
 
         try {
-            const geometry = this.result.visibleRegion.geometry;
+            const geometry = this.result.visibleRegion ? this.result.visibleRegion.geometry : { type: null };
 
             if (geometry.type === 'Polygon') {
                 this.renderPolygon(group, geometry.coordinates[0], centerX, centerY, 'visible-region');
@@ -335,12 +335,11 @@ class HumphreyFieldCalculator {
 
     calculateMaxDiameter() {
         const config = TEST_CONFIGS[this.currentTestType];
-        const visiblePoints = this.points.filter(p => p.isVisible);
 
-        console.log(`calculateMaxDiameter called, visible points: ${visiblePoints.length}`);
+        // The calculation is shared with the other pages: see field-diameter.js
+        const result = FieldDiameter.measure(this.points, this.points.map(p => p.isVisible), { half: config.gridSize / 2 });
 
-        if (visiblePoints.length === 0) {
-            console.log('No visible points, returning zero result');
+        if (result.angle === null) {
             return {
                 maxDiameter: 0,
                 angleDegrees: 0,
@@ -350,380 +349,39 @@ class HumphreyFieldCalculator {
             };
         }
 
-        // Check if Turf.js is loaded
+        const radians = (result.angle * Math.PI) / 180;
+        const at = distance => ({ x: distance * Math.cos(radians), y: distance * Math.sin(radians) });
+
+        return {
+            maxDiameter: result.total,
+            angleDegrees: result.angle,
+            endpoint1: at(result.segs[result.segs.length - 1][1]),
+            endpoint2: at(result.segs[0][0]),
+            visibleRegion: this.createVisibleRegion(config.gridSize / 2)
+        };
+    }
+
+    // Merge the squares around the visible points into one region (for display only)
+    createVisibleRegion(halfSize) {
         if (typeof turf === 'undefined') {
-            console.error('Turf.js is not loaded!');
-            alert('エラー: Turf.jsライブラリが読み込まれていません。インターネット接続を確認してください。');
-            return {
-                maxDiameter: 0,
-                angleDegrees: 0,
-                endpoint1: null,
-                endpoint2: null,
-                visibleRegion: null
-            };
+            console.warn('Turf.js is not loaded: the seen area is not drawn');
+            return null;
         }
 
         try {
-            // Step 1: Create squares from visible points
-            const halfSize = config.gridSize / 2;
-            const squares = visiblePoints.map(p => {
-                // Create a square polygon around each point
-                const minX = p.x - halfSize;
-                const minY = p.y - halfSize;
-                const maxX = p.x + halfSize;
-                const maxY = p.y + halfSize;
+            const squares = this.points.filter(p => p.isVisible).map(p => turf.polygon([[
+                [p.x - halfSize, p.y - halfSize],
+                [p.x + halfSize, p.y - halfSize],
+                [p.x + halfSize, p.y + halfSize],
+                [p.x - halfSize, p.y + halfSize],
+                [p.x - halfSize, p.y - halfSize]
+            ]]));
 
-                return turf.polygon([[
-                    [minX, minY],
-                    [maxX, minY],
-                    [maxX, maxY],
-                    [minX, maxY],
-                    [minX, minY]
-                ]]);
-            });
-
-            // Step 2: Merge all squares into visible region
-            console.log('Merging squares...');
-            let visibleRegion = squares[0];
-            for (let i = 1; i < squares.length; i++) {
-                try {
-                    // Check if both geometries are valid
-                    if (!visibleRegion || !squares[i]) {
-                        console.warn(`Invalid geometry at index ${i}`);
-                        continue;
-                    }
-
-                    // Use turf.union with Feature Collection
-                    const fc = turf.featureCollection([visibleRegion, squares[i]]);
-                    const unionResult = turf.union(fc);
-
-                    if (unionResult) {
-                        visibleRegion = unionResult;
-                    }
-                } catch (e) {
-                    console.warn(`Union failed at index ${i}, continuing...`, e);
-                    // If union fails, try to continue with current region
-                }
-            }
-            console.log('Visible region created:', visibleRegion);
-
-            // Step 3: Find maximum diameter through fixation point
-            const fixationPoint = [0, 0];
-            let maxDiameter = 0;
-            let maxAngle = 0;
-            let maxEndpoint1 = null;
-            let maxEndpoint2 = null;
-
-            const farDistance = config.range * 2;
-
-            // Check if fixation point is inside visible region
-            const fixPoint = turf.point(fixationPoint);
-            const isFixationVisible = turf.booleanPointInPolygon(fixPoint, visibleRegion);
-            console.log('Fixation point visible:', isFixationVisible);
-
-            // NOTE: Even if fixation point is not visible (center 4 points not visible),
-            // we still calculate the major axis through the fixation point if peripheral points are visible.
-            // The algorithm works because it uses intersection points with the visible region boundary.
-
-            // Test lines at different angles (0 to 180 degrees, 0.25 degree increments)
-            for (let angle = 0; angle <= 180; angle += 0.25) {
-                const radians = (angle * Math.PI) / 180;
-
-                // Create line through fixation point
-                const dx = Math.cos(radians);
-                const dy = Math.sin(radians);
-
-                const x1 = fixationPoint[0] + farDistance * dx;
-                const y1 = fixationPoint[1] + farDistance * dy;
-                const x2 = fixationPoint[0] - farDistance * dx;
-                const y2 = fixationPoint[1] - farDistance * dy;
-
-                const line = turf.lineString([[x1, y1], [x2, y2]]);
-
-                try {
-                    // Find intersection points with visible region (polygon directly)
-                    const intersections = turf.lineIntersect(line, visibleRegion);
-
-                    // Log first angle for debugging
-                    if (angle === 0) {
-                        console.log(`Angle ${angle}: found ${intersections.features.length} intersections`);
-                    }
-
-                    if (intersections.features.length >= 2) {
-                        // Calculate diameter through fixation point
-                        // Find the furthest points on opposite sides of fixation
-                        let maxDistToFix1 = 0;
-                        let maxDistToFix2 = 0;
-                        let bestPoint1 = null;
-                        let bestPoint2 = null;
-
-                        // Separate points by which side of fixation they're on
-                        const side1Points = [];
-                        const side2Points = [];
-
-                        for (const feature of intersections.features) {
-                            const coord = feature.geometry.coordinates;
-                            const vecX = coord[0] - fixationPoint[0];
-                            const vecY = coord[1] - fixationPoint[1];
-
-                            // Check which side of fixation this point is on
-                            const dotProduct = vecX * dx + vecY * dy;
-
-                            if (dotProduct > 0) {
-                                side1Points.push(feature);
-                            } else {
-                                side2Points.push(feature);
-                            }
-                        }
-
-                        // Debug log for first angle
-                        if (angle === 0) {
-                            console.log(`Side1 points: ${side1Points.length}, Side2 points: ${side2Points.length}`);
-                            if (side1Points.length > 0) {
-                                console.log('Side1 first point:', side1Points[0].geometry.coordinates);
-                            }
-                            if (side2Points.length > 0) {
-                                console.log('Side2 first point:', side2Points[0].geometry.coordinates);
-                            }
-                        }
-
-                        // Special case: if all points are on one side, try to find major axis anyway
-                        if (side1Points.length === 0 || side2Points.length === 0) {
-                            // All intersection points are on the same side
-                            // We need to find two separate rays and calculate visible length for each
-                            const allPoints = [...side1Points, ...side2Points];
-
-                            // Sort all points by distance
-                            const sortedAll = allPoints.map(p => {
-                                const coord = p.geometry.coordinates;
-                                const dist = Math.sqrt(
-                                    Math.pow(coord[0] - fixationPoint[0], 2) +
-                                    Math.pow(coord[1] - fixationPoint[1], 2)
-                                );
-                                return { coord, dist };
-                            }).sort((a, b) => b.dist - a.dist); // furthest first
-
-                            if (sortedAll.length >= 2) {
-                                // Take the two furthest points as potential endpoints
-                                const p1 = sortedAll[0];
-                                const p2 = sortedAll[1];
-
-                                // Validate that p1 and p2 are on DIFFERENT rays (not collinear)
-                                const dx1 = p1.coord[0] - fixationPoint[0];
-                                const dy1 = p1.coord[1] - fixationPoint[1];
-                                const dx2 = p2.coord[0] - fixationPoint[0];
-                                const dy2 = p2.coord[1] - fixationPoint[1];
-                                const crossProduct = Math.abs(dx1 * dy2 - dy1 * dx2);
-
-                                // If cross product is too small, p1 and p2 are on the same ray - skip to avoid double-counting
-                                if (crossProduct < 0.1) {
-                                    continue; // Points are collinear, can't form a diameter
-                                }
-
-                                // For each endpoint, find all intersections along that ray and calculate visible length
-                                // Direction 1 (p1 already has dx1, dy1 calculated above)
-                                const pointsOnRay1 = sortedAll.filter(p => {
-                                    const dx = p.coord[0] - fixationPoint[0];
-                                    const dy = p.coord[1] - fixationPoint[1];
-                                    // Check if point is on the same ray (same direction)
-                                    const cross = dx * dy1 - dy * dx1;
-                                    const dot = dx * dx1 + dy * dy1;
-                                    return Math.abs(cross) < 0.01 && dot > 0;
-                                }).sort((a, b) => a.dist - b.dist);
-
-                                let visibleLength1 = 0;
-                                if (pointsOnRay1.length > 0) {
-                                    // Check first segment
-                                    const firstDist = pointsOnRay1[0].dist;
-                                    const midX = fixationPoint[0] + (pointsOnRay1[0].coord[0] - fixationPoint[0]) / 2;
-                                    const midY = fixationPoint[1] + (pointsOnRay1[0].coord[1] - fixationPoint[1]) / 2;
-                                    if (turf.booleanPointInPolygon(turf.point([midX, midY]), visibleRegion)) {
-                                        visibleLength1 += firstDist;
-                                    }
-                                    // Check segments between consecutive intersections
-                                    for (let i = 0; i < pointsOnRay1.length - 1; i++) {
-                                        const segLen = pointsOnRay1[i + 1].dist - pointsOnRay1[i].dist;
-                                        const segMidX = (pointsOnRay1[i].coord[0] + pointsOnRay1[i + 1].coord[0]) / 2;
-                                        const segMidY = (pointsOnRay1[i].coord[1] + pointsOnRay1[i + 1].coord[1]) / 2;
-                                        if (turf.booleanPointInPolygon(turf.point([segMidX, segMidY]), visibleRegion)) {
-                                            visibleLength1 += segLen;
-                                        }
-                                    }
-                                }
-
-                                // Direction 2 (dx2, dy2 already calculated above for validation)
-                                const pointsOnRay2 = sortedAll.filter(p => {
-                                    const dx = p.coord[0] - fixationPoint[0];
-                                    const dy = p.coord[1] - fixationPoint[1];
-                                    const cross = dx * dy2 - dy * dx2;
-                                    const dot = dx * dx2 + dy * dy2;
-                                    return Math.abs(cross) < 0.01 && dot > 0;
-                                }).sort((a, b) => a.dist - b.dist);
-
-                                let visibleLength2 = 0;
-                                if (pointsOnRay2.length > 0) {
-                                    const firstDist = pointsOnRay2[0].dist;
-                                    const midX = fixationPoint[0] + (pointsOnRay2[0].coord[0] - fixationPoint[0]) / 2;
-                                    const midY = fixationPoint[1] + (pointsOnRay2[0].coord[1] - fixationPoint[1]) / 2;
-                                    if (turf.booleanPointInPolygon(turf.point([midX, midY]), visibleRegion)) {
-                                        visibleLength2 += firstDist;
-                                    }
-                                    for (let i = 0; i < pointsOnRay2.length - 1; i++) {
-                                        const segLen = pointsOnRay2[i + 1].dist - pointsOnRay2[i].dist;
-                                        const segMidX = (pointsOnRay2[i].coord[0] + pointsOnRay2[i + 1].coord[0]) / 2;
-                                        const segMidY = (pointsOnRay2[i].coord[1] + pointsOnRay2[i + 1].coord[1]) / 2;
-                                        if (turf.booleanPointInPolygon(turf.point([segMidX, segMidY]), visibleRegion)) {
-                                            visibleLength2 += segLen;
-                                        }
-                                    }
-                                }
-
-                                const totalDist = visibleLength1 + visibleLength2;
-                                if (totalDist > maxDiameter) {
-                                    maxDiameter = totalDist;
-                                    maxAngle = angle;
-                                    maxEndpoint1 = { x: p1.coord[0], y: p1.coord[1] };
-                                    maxEndpoint2 = { x: p2.coord[0], y: p2.coord[1] };
-                                }
-                            }
-                            continue; // Skip normal processing
-                        }
-
-                        // MAJOR AXIS (長径) with gap subtraction:
-                        // Calculate visible length by checking segments between intersection points
-
-                        // Process side 1
-                        let visibleLength1 = 0;
-                        let bestEndpoint1 = null;
-                        let furthestVisibleDist1 = 0;
-                        if (side1Points.length > 0) {
-                            // Sort by distance from fixation
-                            const sortedPoints = side1Points.map(p => {
-                                const coord = p.geometry.coordinates;
-                                const dist = Math.sqrt(
-                                    Math.pow(coord[0] - fixationPoint[0], 2) +
-                                    Math.pow(coord[1] - fixationPoint[1], 2)
-                                );
-                                return { coord, dist };
-                            }).sort((a, b) => a.dist - b.dist);
-
-                            // Check segment from fixation to first intersection
-                            const firstDist = sortedPoints[0].dist;
-                            const midX = fixationPoint[0] + (sortedPoints[0].coord[0] - fixationPoint[0]) / 2;
-                            const midY = fixationPoint[1] + (sortedPoints[0].coord[1] - fixationPoint[1]) / 2;
-                            const midPoint = turf.point([midX, midY]);
-
-                            if (turf.booleanPointInPolygon(midPoint, visibleRegion)) {
-                                visibleLength1 += firstDist;
-                                furthestVisibleDist1 = firstDist;
-                                bestEndpoint1 = sortedPoints[0].coord;
-                            }
-
-                            // Check segments between consecutive intersections
-                            for (let i = 0; i < sortedPoints.length - 1; i++) {
-                                const point1 = sortedPoints[i];
-                                const point2 = sortedPoints[i + 1];
-                                const segmentLength = point2.dist - point1.dist;
-
-                                const segMidX = (point1.coord[0] + point2.coord[0]) / 2;
-                                const segMidY = (point1.coord[1] + point2.coord[1]) / 2;
-                                const segMidPoint = turf.point([segMidX, segMidY]);
-
-                                if (turf.booleanPointInPolygon(segMidPoint, visibleRegion)) {
-                                    visibleLength1 += segmentLength;
-                                    furthestVisibleDist1 = point2.dist;
-                                    bestEndpoint1 = point2.coord;
-                                }
-                            }
-                        }
-
-                        // Process side 2
-                        let visibleLength2 = 0;
-                        let bestEndpoint2 = null;
-                        let furthestVisibleDist2 = 0;
-                        if (side2Points.length > 0) {
-                            const sortedPoints = side2Points.map(p => {
-                                const coord = p.geometry.coordinates;
-                                const dist = Math.sqrt(
-                                    Math.pow(coord[0] - fixationPoint[0], 2) +
-                                    Math.pow(coord[1] - fixationPoint[1], 2)
-                                );
-                                return { coord, dist };
-                            }).sort((a, b) => a.dist - b.dist);
-
-                            const firstDist = sortedPoints[0].dist;
-                            const midX = fixationPoint[0] + (sortedPoints[0].coord[0] - fixationPoint[0]) / 2;
-                            const midY = fixationPoint[1] + (sortedPoints[0].coord[1] - fixationPoint[1]) / 2;
-                            const midPoint = turf.point([midX, midY]);
-
-                            if (turf.booleanPointInPolygon(midPoint, visibleRegion)) {
-                                visibleLength2 += firstDist;
-                                furthestVisibleDist2 = firstDist;
-                                bestEndpoint2 = sortedPoints[0].coord;
-                            }
-
-                            for (let i = 0; i < sortedPoints.length - 1; i++) {
-                                const point1 = sortedPoints[i];
-                                const point2 = sortedPoints[i + 1];
-                                const segmentLength = point2.dist - point1.dist;
-
-                                const segMidX = (point1.coord[0] + point2.coord[0]) / 2;
-                                const segMidY = (point1.coord[1] + point2.coord[1]) / 2;
-                                const segMidPoint = turf.point([segMidX, segMidY]);
-
-                                if (turf.booleanPointInPolygon(segMidPoint, visibleRegion)) {
-                                    visibleLength2 += segmentLength;
-                                    furthestVisibleDist2 = point2.dist;
-                                    bestEndpoint2 = point2.coord;
-                                }
-                            }
-                        }
-
-                        // Calculate total major axis
-                        // Use OR condition to allow peripheral-only patterns (one side may have gaps)
-                        if (visibleLength1 > 0 || visibleLength2 > 0) {
-                            const totalDist = visibleLength1 + visibleLength2;
-
-                            if (totalDist > maxDiameter) {
-                                maxDiameter = totalDist;
-                                maxAngle = angle;
-                                maxEndpoint1 = {
-                                    x: bestEndpoint1[0],
-                                    y: bestEndpoint1[1]
-                                };
-                                maxEndpoint2 = {
-                                    x: bestEndpoint2[0],
-                                    y: bestEndpoint2[1]
-                                };
-                                console.log(`New max at angle ${angle.toFixed(2)}°: ${totalDist.toFixed(4)} degrees (${visibleLength1.toFixed(2)}+${visibleLength2.toFixed(2)})`);
-                            }
-                        }
-                    }
-                } catch (e) {
-                    // Skip this angle if intersection fails
-                    continue;
-                }
-            }
-
-            console.log(`Calculation complete: maxDiameter=${maxDiameter}, angle=${maxAngle}`);
-
-            return {
-                maxDiameter: maxDiameter,
-                angleDegrees: maxAngle,
-                endpoint1: maxEndpoint1,
-                endpoint2: maxEndpoint2,
-                visibleRegion: visibleRegion
-            };
+            return squares.reduce((region, square) =>
+                turf.union(turf.featureCollection([region, square])) || region);
         } catch (error) {
-            console.error('Calculation error:', error);
-            alert(`計算エラーが発生しました: ${error.message}`);
-            return {
-                maxDiameter: 0,
-                angleDegrees: 0,
-                endpoint1: null,
-                endpoint2: null,
-                visibleRegion: null
-            };
+            console.warn('Could not merge the visible squares:', error);
+            return null;
         }
     }
 

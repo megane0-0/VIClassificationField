@@ -220,65 +220,6 @@ class FF120Calculator {
     }
 
     /**
-     * Calculate visible segments along a line through the fixation point
-     * @param {number} angleDegrees - Angle in degrees (0 = right, counterclockwise)
-     * @returns {Array} Array of visible segments {start, end} where start and end are distances from origin
-     */
-    calculateVisibleSegments(angleDegrees) {
-        const angleRadians = (angleDegrees * Math.PI) / 180;
-        const maxRadius = 60; // Maximum radius to check
-        const step = 0.1; // Step size in degrees
-
-        const segments = [];
-        let currentSegment = null;
-
-        // Check points along the line from -maxRadius to +maxRadius
-        for (let radius = -maxRadius; radius <= maxRadius; radius += step) {
-            const x = radius * Math.cos(angleRadians);
-            const y = radius * Math.sin(angleRadians);
-
-            const isVisible = this.isPointVisible(x, y);
-
-            if (isVisible) {
-                if (currentSegment === null) {
-                    currentSegment = { start: radius, end: radius };
-                } else {
-                    currentSegment.end = radius;
-                }
-            } else {
-                if (currentSegment !== null) {
-                    segments.push(currentSegment);
-                    currentSegment = null;
-                }
-            }
-        }
-
-        // Save any remaining segment
-        if (currentSegment !== null) {
-            segments.push(currentSegment);
-        }
-
-        return segments;
-    }
-
-    /**
-     * Calculate total visible length along a diameter line
-     * @param {number} angleDegrees - Angle in degrees
-     * @returns {number} Total visible length in degrees
-     */
-    calculateVisibleLength(angleDegrees) {
-        const segments = this.calculateVisibleSegments(angleDegrees);
-
-        // Calculate total length of all visible segments
-        let totalLength = 0;
-        for (const segment of segments) {
-            totalLength += Math.abs(segment.end - segment.start);
-        }
-
-        return totalLength;
-    }
-
-    /**
      * Calculate boundary points by analyzing all directions (for visualization)
      */
     calculateBoundaryPoints() {
@@ -314,7 +255,7 @@ class FF120Calculator {
 
     /**
      * Calculate maximum diameter through fixation point
-     * Uses nearest neighbor interpolation and calculates visible length only
+     * Uses nearest neighbor interpolation and calculates visible length only (field-diameter.js)
      */
     calculateMaxDiameter(boundaryPoints) {
         // Check if any points are visible
@@ -384,29 +325,11 @@ const bbox = [-80, -80, 80, 80];
                 console.warn('Could not create Voronoi tessellation:', e);
             }
         }
-        // Search for maximum visible diameter
-        let maxDiameter = 0;
-        let maxAngle = 0;
-        let maxSegments = [];
-
-        // Test lines through fixation point at 0.5-degree increments
-        for (let angle = 0; angle < 180; angle += 0.5) {
-            // Skip hemianopia boundary lines
-            const isHorizontal = Math.abs(angle - 0) < 0.01 || Math.abs(angle - 180) < 0.01;
-            const isVertical = Math.abs(angle - 90) < 0.01;
-
-            if (isHorizontal || isVertical) {
-                continue;
-            }
-
-            const visibleLength = this.calculateVisibleLength(angle);
-
-            if (visibleLength > maxDiameter) {
-                maxDiameter = visibleLength;
-                maxAngle = angle;
-                maxSegments = this.calculateVisibleSegments(angle);
-            }
-        }
+        // The calculation is shared with the other pages: see field-diameter.js
+        const measured = FieldDiameter.measure(this.points, this.points.map(p => p.isVisible), { radius: 60 });
+        const maxDiameter = measured.total;
+        const maxAngle = measured.angle === null ? 0 : measured.angle;
+        const maxSegments = measured.segs.map(([start, end]) => ({ start, end }));
 
         // Calculate endpoints from the maximum segments
         let maxEndpoint1 = null;
