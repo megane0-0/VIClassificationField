@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VI reference class calculator</title>
+<meta name="claude:search" content="A calculator for visual impairment classification in blind tennis. A person copies visual acuity and visual field diameters for the right eye, left eye and both eyes from a Medical Diagnostics Form and sees which class the published criteria point to, or that it cannot be determined. A chart section works out a diameter from points marked on a 10-2, 24-2, 30-2, FF120 or Esterman map. English with a Japanese switch.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1a22);--ink:light-dark(#10222c,#eef4f6);--soft:light-dark(#4a5a63,#b3c2ca);--line:light-dark(#8a9aa3,#5d7280);--court:#0a4a70;--court2:#083a58;--ball:#e2f33c;--panel:light-dark(#eef1e2,#152a35);--link:light-dark(#0a4a70,#8fd0f5);--warn:light-dark(#9a2b12,#ffb39e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI","Hiragino Sans","Noto Sans JP","Yu Gothic UI",sans-serif;overflow-x:clip}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+header{background:var(--court);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;justify-content:space-between;padding-block:20px}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0;font-weight:750;letter-spacing:-.01em;text-wrap:balance}
+header p{margin:6px 0 0;max-width:62ch;color:#dcebf3}
+main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:36px;padding-block:26px 40px;align-items:start}
+h2{font-size:22px;line-height:1.2;margin:0 0 10px}
+section+section{margin-top:34px}
+fieldset{border:0;margin:0;padding:0}legend{padding:0;font-weight:650;margin-bottom:6px}
+label.f{display:block;font-weight:650;margin-bottom:4px}
+.hint a{color:var(--link)}
+.hint{color:var(--soft);font-size:15px;margin:4px 0 10px;max-width:66ch}
+input[type=text]{font:inherit;font-size:22px;width:100%;max-width:230px;min-height:50px;padding:6px 12px;border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opts label{position:relative;display:flex;align-items:center;gap:8px;min-height:46px;padding:6px 14px 6px 11px;border:2px solid var(--line);border-radius:6px;cursor:pointer}
+.opts input{width:20px;height:20px;margin:0;accent-color:var(--court)}
+.opts label:has(:checked){border-color:var(--link);background:var(--panel);font-weight:650}
+button{font:inherit;font-weight:600;min-height:46px;padding:6px 16px;border-radius:6px;border:2px solid var(--link);background:transparent;color:var(--link);cursor:pointer}
+header button{border-color:#fff;color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:4px solid light-dark(#d1490c,#ffb52e);outline-offset:2px}
+.err{color:var(--warn);font-weight:650;margin:8px 0 0}
+.map{background:var(--court);border-radius:8px;padding:10px;margin:12px 0}
+svg{display:block;width:100%;max-height:min(74vh,560px);touch-action:manipulation;user-select:none}
+svg text{fill:#cfe3ee;font-family:inherit}
+.pan{overflow-x:auto}
+.ring{fill:none;stroke:#5f93b3;stroke-width:1;vector-effect:non-scaling-stroke}
+.cell{fill:var(--ball);fill-opacity:.2;stroke:none}
+.pt{cursor:pointer;outline:none}.pt .hit{fill:transparent}
+.pt .dot{fill:var(--court2);stroke:#d6e6ef;stroke-width:1.6;vector-effect:non-scaling-stroke}
+.pt[aria-checked=true] .dot{fill:var(--ball);stroke:var(--ball)}
+.pt .foc{fill:none;stroke:none}
+.pt:focus-visible .foc{stroke:#fff;stroke-width:4;vector-effect:non-scaling-stroke}
+.chord{stroke:#fff;stroke-width:4;vector-effect:non-scaling-stroke;pointer-events:none}
+.fix{stroke:#ff8f6b;stroke-width:3;vector-effect:non-scaling-stroke;pointer-events:none}
+.key{display:flex;flex-wrap:wrap;gap:6px 20px;color:#fff;font-size:15px;padding:6px 6px 0}
+.key i{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #d6e6ef;margin-right:7px;vertical-align:-2px}.key i.on{background:var(--ball);border-color:var(--ball)}.key i.ln{border:0;border-radius:0;height:4px;width:22px;background:#fff;vertical-align:4px}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:2px solid var(--line);border-radius:6px}
+.cols fieldset{padding:12px 14px 16px}.cols fieldset+fieldset{border-inline-start:2px solid var(--line)}
+.cols legend{float:left;width:100%;font-size:18px;font-weight:700;margin-bottom:8px}.cols legend+*{clear:both}
+.cols select{margin-bottom:10px}
+.row{margin:14px 0}.rowname{font-weight:650;margin:16px 0 6px}
+.eye{margin-top:26px}.eye legend{font-size:19px;font-weight:700;margin-bottom:8px}
+details{margin-top:20px}summary{font-weight:650;cursor:pointer;min-height:46px;padding:10px 0;color:var(--link)}
+.tell{background:var(--panel);border-radius:6px;padding:10px 14px;margin:14px 0 0;font-weight:650;max-width:66ch}
+select{font:inherit;width:100%;max-width:330px;min-height:50px;padding:6px 10px;border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.gap{margin-top:14px}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+#res{position:sticky;top:18px;background:var(--panel);border-radius:8px;padding:20px 22px}
+.big{font-size:clamp(44px,6vw,64px);font-weight:800;line-height:1;margin:6px 0 4px;letter-spacing:-.02em}
+.big.sm{font-size:28px;line-height:1.15;letter-spacing:0}
+.lead{font-weight:650;margin:0 0 12px}
+dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px}dt{font-weight:650}dd{margin:0;font-variant-numeric:tabular-nums}
+#notes{margin:14px 0 0;padding:0 0 0 20px}#notes li{margin:0 0 8px}
+.disc{border-top:2px solid var(--line);margin:16px 0 14px;padding-top:12px}
+.crit{padding-block:26px 46px}
+table{border-collapse:collapse;width:100%;max-width:760px;font-variant-numeric:tabular-nums}
+th,td{text-align:start;padding:9px 12px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+tr.here td,tr.here th{background:var(--panel);font-weight:700}
+#broken{max-width:1180px;margin:0 auto;padding:18px;font-weight:700;color:var(--warn)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.crit ul{padding-left:20px;max-width:72ch}
+[hidden]{display:none!important}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);gap:28px}#res{position:static}}
+@media(max-width:560px){.cols{grid-template-columns:minmax(0,1fr)}.cols fieldset+fieldset{border-inline-start:0;border-top:2px solid var(--line)}#vfEyes svg{width:660px;max-width:none;max-height:none}body{font-size:16px}th,td{padding-right:8px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div><h1 data-t="title"></h1><p data-t="sub"></p></div>
+  <button id="lang" type="button"></button>
+</div></header>
+<div class="wrap">
+<main id="tool" hidden>
+  <div>
+    <section aria-labelledby="h-va">
+      <h2 id="h-va" data-t="vaH"></h2>
+      <p class="hint" data-t="vaHint"></p>
+      <fieldset class="row"><legend data-t="unitL"></legend><div class="opts" id="units"></div></fieldset>
+      <p class="rowname" id="va-row" data-t="withC"></p>
+      <div class="cols" id="vaCols"></div>
+      <p class="hint" data-t="vaHint2"></p>
+    </section>
+    <section aria-labelledby="h-vf">
+      <h2 id="h-vf" data-t="vfH"></h2>
+      <p class="hint" data-t="vfHint"></p>
+      <p class="rowname" data-t="degRow"></p>
+      <div class="cols" id="vfCols"></div>
+      <details id="chart"><summary data-t="chartH"></summary>
+        <p class="hint" data-t="chartHint"></p>
+        <fieldset class="row"><legend data-t="equipL"></legend><div class="opts" id="equip"></div></fieldset>
+        <fieldset class="row" id="asbBox" hidden><legend data-t="asbL"></legend><div class="opts" id="asb"></div>
+          <div class="gap" id="asbOther" hidden><label class="f" for="asb-v" data-t="asbV"></label><input type="text" id="asb-v" inputmode="numeric" autocomplete="off"></div></fieldset>
+        <p class="tell" id="seenRule"></p>
+        <p class="err" id="noChart" hidden></p>
+        <div id="vfEyes"></div>
+      </details>
+    </section>
+  </div>
+  <section id="res" aria-labelledby="h-res" style="margin-top:0">
+    <h2 id="h-res" data-t="resH"></h2>
+    <p class="big" id="big"></p>
+    <p class="lead" id="lead"></p>
+    <dl id="facts"></dl>
+    <ul id="notes"></ul>
+    <p class="disc" data-t="disc"></p>
+    <div class="tools"><button type="button" id="copy" data-t="copyB"></button><button type="button" id="clear" data-t="clearB"></button></div>
+    <p id="toast" class="hint" role="status"></p>
+    <p id="live" class="sr" role="status"></p>
+  </section>
+</main>
+<section class="crit" aria-labelledby="h-cr" style="margin-top:0">
+  <h2 id="h-cr" data-t="crH"></h2>
+  <table><thead><tr><th scope="col" data-t="cClass"></th><th scope="col">logMAR</th><th scope="col" data-t="cDec"></th></tr></thead><tbody id="crit"></tbody></table>
+  <ul><li data-t="cr0"></li><li data-t="cr1"></li><li data-t="cr2"></li><li data-t="cr3"></li><li data-t="cr4"></li></ul>
+  <p class="hint" data-t="priv"></p>
+  <p class="hint"><a href="https://megane0-0.github.io/VIClassificationField/" data-t="src"></a></p>
+</section>
+</div>
+<p id="broken" role="alert">This page did not load completely, so no result can be shown. Reload the page. / ページを最後まで読み込めなかったため、結果を出せません。再読み込みしてください。</p>
+<script src="central-data.js"></script>
+<script src="ff120-coordinates.js"></script>
+<script src="classification-core.js"></script>
+<script>
+if (typeof CORE !== 'undefined') {
+document.getElementById('broken').hidden = true; document.getElementById('tool').hidden = false;
+const S = {
+en: {
+ sep:', ', title:'VI reference class calculator', sub:'Visual acuity and visual field, read against the IBTA Classification Rules and Procedures 2024 v2. For national federations and country representatives: copy the values from sections F and G of the completed Medical Diagnostics Form.',
+ other:'日本語', otherLang:'ja',
+ vaH:'F: Visual acuity', unitL:'Written in', withC:'With correction', number:'Number', choose:'No chart', eyeR:'Right eye', eyeL:'Left eye', eyeB:'Binocular', decimal:'Decimal', fraction:'Fractional', logmar:'LogMAR', cf:'Counting fingers (CF)', hm:'Hand movement (HM)', lp:'Light perception (LP)', nlp:'No light perception (NLP)',
+ v_decimal:'For example 0.1', v_fraction:'For example 6/60', v_logmar:'For example 1.0', v_none:'Value',
+ kindN:e=>`${e}: number or CF, HM, LP, NLP`,
+ vaHint:'Copy the row With correction. The row Without correction is not used.', vaHint2:'If the form says CF, HM, LP or NLP in place of a number, choose it from the list. The better of the right and left eye is used.',
+ vfH:'G: Visual field', vfHint:'Copy the diameters. Leave a box empty if the form has no value there. The eye with the wider field is used.', degRow:'In degrees (diameter)', chartH:'Work out or check the diameter with the attached chart', chartHint:'Use this if a diameter is missing on the form, or to check it. Choose the test printed on the chart and mark the points.', equipL:'Equipment used', goldmann:'Goldmann', humphrey:'Humphrey', octopus:'Octopus', asbL:'Maximum intensity of stimulus (0 dB)', a10000:'10000 asb', a4000:'4000 asb', other_:'Other', asbV:'Intensity of 0 dB (asb)', testL:'Test printed on the chart', noChart:k=>`The test points could not be read, so these charts are not available: ${k}. Use the diameters on the form, or reload the page.`,
+ s_none:'Choose the equipment to see which points count as seen.', s_gold:'Goldmann charts have no points to mark. Read the diameter of the III/4e line on the chart, or ask the doctor who completed the form.', s_asb:'Choose the maximum intensity to see which points count as seen.', s_db:d=>`Count a point as seen when its value is ${d} dB or more. On an Esterman or FF120 chart, count the points marked as seen.`,
+ '10-2':'10-2', '24-2':'24-2', '30-2':'30-2', esterman:'Esterman', ff120:'FF120',
+ mapHint:'Mark every point the player saw. Click a point, or drag across several with a mouse. With a keyboard, move with the arrow keys and press Space to mark.',
+ allB:'All seen', noneB:'None seen', undoB:'Undo', imgB:'Save map as image', kSeen:'Seen', kNot:'Not seen', kLine:'Longest line through fixation',
+ mapName:(e,t)=>`${e}, ${t} test points`, right:'right', left:'left', up:'up', down:'down',
+ resH:'Reference result', none:'No result yet', noneL:'Enter the visual acuity of the right and left eye.', unitN:'Choose how the visual acuity is written: LogMAR, Fractional or Decimal.', numN:e=>`Enter the visual acuity of the ${e.toLowerCase()} as well.`, errL:'Check the value marked in red.',
+ nd:'Not determined', list:a=>a.length>1?a.slice(0,-1).join(', ')+' or '+a[a.length-1]:a[0],
+ one:c=>c==='NE'?'Not eligible under the criteria below':`The criteria below point to ${c}`, sev:c=>`The class could be ${c}.`,
+ fVA:'Acuity', fVF:'Field', better:'better eye', wider:'wider field', same:'both eyes equal', noVF:'No result entered', conv:(l,r,d,f)=>`logMAR ${r===l?l:`${r}, rounded to ${l}`} (decimal ${d}, 20/${f})`,
+ full:'40° or more', lt40:'under 40°', lt10:'under 10°', unclear:'cannot be judged from this result',
+ vaR:c=>c[0]==='NE'?'better than 0.5: NE':c[0],
+ pts:(a,b)=>`from the chart, ${a} of ${b} points seen`,
+ n_novf:'A field under 40° would change the class. Add a field result to settle it.', n_novfok:'The field cannot change this class.', n_oneeye:e=>`Add the field of the ${e.toLowerCase()}. If it is wider, the class may change.`, n_eyebyeye:'The better acuity and the wider field are in different eyes. The two are combined.', n_bino:c=>`With the binocular values, the class would be ${c}.`, n_onlyB:'The right and left eye are empty, so the binocular value is used.', n_chart:(f,d)=>`The form says ${f}°, but the chart gives ${d}°. The value on the form is used. Check it with the doctor who completed the form.`,
+ n_edge:'The seen area reaches the edge of this test, so the real field may be wider. A test that covers more of the field is needed.',
+ n_coarse:'This test has too few points near fixation to tell a field under 10° from a wider one. A 10-2 or kinetic test is needed.',
+ n_islands:(s,j)=>`The seen areas are separate. Added together they give ${s}°, and the area around fixation alone gives ${j}°. The rules do not say which to use.`,
+ n_near:c=>`This is just above ${c}°. Point tests tend to read a little wider than the real field, so confirm it with kinetic perimetry.`,
+ e_needSlash:'Write a fraction with a slash, for example 20/200.', e_badNumber:'This is not a number the calculator can read.', e_hasSlash:'This looks like a fraction. Choose Fractional above, or check the value.', e_zero:'Decimal acuity must be above 0. If the form says CF, HM, LP or NLP, choose it from the list.', e_range:'This value is outside the range of visual acuity. Check the number, and how it is written.', e_deg:'Enter a number of degrees from 0 to 200.',
+ disc:'This is a non-binding reference. It is not an IBTA sport class and not a provisional class. The national federation decides the national class.',
+ copyB:'Copy result', clearB:'Clear all', copied:'Copied.', copyFail:'Copying was blocked by the browser.', cleared:'Cleared.',
+ crH:'Criteria used', cClass:'Class', cDec:'Decimal, about', above:'2.7 or more', below:'0.4 or less',
+ cr0:'The better of the right and left eye is used. The better acuity and the wider field are combined, even when they are in different eyes.', cr1:'A field under 40° in diameter moves the player up one class, and a field under 10° moves the player up two.', cr2:'No field result moves a player into B1. B1 is decided by acuity alone.', cr3:'Decimal and fraction values are converted to logMAR. Every value is then rounded to one decimal place, because the classes are set in steps of 0.1.', cr4:'Counting fingers and hand movement are read as B2. Light perception and no light perception are read as B1.',
+ priv:'Everything is calculated in this browser. Nothing is sent or stored. Do not enter names.', src:'The test points are read from the visual field diameter tools.'
+},
+ja: {
+ sep:'、', title:'視覚障害 参考クラス計算', sub:'視力と視野を、IBTA Classification Rules and Procedures 2024 v2 の基準に当てはめます。各国の競技団体や国の代表者が、記入済みのMedical Diagnostics FormのF欄とG欄の値を写して使います。',
+ other:'English', otherLang:'en',
+ vaH:'F：視力', unitL:'表記（Written in）', withC:'矯正視力（With correction）', number:'数値', choose:'図なし', eyeR:'右眼', eyeL:'左眼', eyeB:'両眼', decimal:'小数視力', fraction:'分数視力', logmar:'LogMAR', cf:'指数弁（CF）', hm:'手動弁（HM）', lp:'光覚弁（LP）', nlp:'光覚なし（NLP）',
+ v_decimal:'例：0.1', v_fraction:'例：6/60', v_logmar:'例：1.0', v_none:'値',
+ kindN:e=>`${e}：数値、または指数弁・手動弁・光覚弁・光覚なし`,
+ vaHint:'With correctionの行を写してください。Without correctionの行は使いません。', vaHint2:'数値のかわりにCF、HM、LP、NLPと書かれているときは、一覧から選びます。右眼と左眼のうち良いほうを使います。',
+ vfH:'G：視野', vfHint:'直径を写してください。書かれていない欄は空欄のままにします。視野の広いほうの眼を使います。', degRow:'直径（度）', chartH:'添付の視野図から直径を出す・確かめる', chartHint:'直径が書かれていないとき、または確かめたいときに使います。図に印字された検査名を選び、点を選んでください。', equipL:'使用機器', goldmann:'ゴールドマン', humphrey:'ハンフリー', octopus:'オクトパス', asbL:'視標の最大輝度（0 dB）', a10000:'10000 asb', a4000:'4000 asb', other_:'その他', asbV:'0 dBの輝度（asb）', testL:'図に印字された検査名', noChart:k=>`測定点を読み込めなかったため、次の図は使えません：${k}。用紙の直径を使うか、再読み込みしてください。`,
+ s_none:'使用機器を選ぶと、どの点を「見えた」とするかが出ます。', s_gold:'ゴールドマンの図には選ぶ点がありません。図のIII/4eの線の直径を読むか、記入した医師に確認してください。', s_asb:'最大輝度を選ぶと、どの点を「見えた」とするかが出ます。', s_db:d=>`${d} dB以上の点を「見えた」とします。エスターマンとFF120では、見えたと印字された点を選びます。`,
+ '10-2':'10-2', '24-2':'24-2', '30-2':'30-2', esterman:'エスターマン', ff120:'FF120',
+ mapHint:'見えた点をすべて選びます。点をクリックするか、マウスでなぞってください。キーボードでは矢印キーで移動し、スペースキーで切り替えます。',
+ allB:'全点見える', noneB:'全点見えない', undoB:'元に戻す', imgB:'図を画像で保存', kSeen:'見える', kNot:'見えない', kLine:'固視点を通る最長の線',
+ mapName:(e,t)=>`${e}、${t} の測定点`, right:'右', left:'左', up:'上', down:'下',
+ resH:'参考結果', none:'まだ結果はありません', noneL:'右眼と左眼の視力を入れてください。', unitN:'視力の表記（LogMAR、分数、小数）を選んでください。', numN:e=>`${e}の視力も入れてください。`, errL:'赤字の入力を確認してください。',
+ nd:'判定不可', list:a=>a.join(' または '),
+ one:c=>c==='NE'?'下の基準では参加資格なし（NE）':`下の基準では ${c} に相当`, sev:c=>`${c} の可能性があります。`,
+ fVA:'視力', fVF:'視野', better:'良いほう', wider:'広いほう', same:'左右同じ', noVF:'未入力', conv:(l,r,d,f)=>`logMAR ${r===l?l:`${r}→${l}に四捨五入`}（小数 ${d}、20/${f}）`,
+ full:'40度以上', lt40:'40度未満', lt10:'10度未満', unclear:'この結果からは決まりません',
+ vaR:c=>c[0]==='NE'?'0.5より良い：NE':c[0],
+ pts:(a,b)=>`図から、${b}点中${a}点が見える`,
+ n_novf:'視野が40度未満ならクラスが変わります。視野の結果を入れると決まります。', n_novfok:'視野の結果でこのクラスは変わりません。', n_oneeye:e=>`${e}の視野も入れてください。そちらが広ければ、クラスが変わることがあります。`, n_eyebyeye:'視力の良い眼と視野の広い眼が左右で違います。両方を組み合わせて判定しています。', n_bino:c=>`両眼の値で判定すると ${c} になります。`, n_onlyB:'右眼と左眼が空欄のため、両眼の値を使っています。', n_chart:(f,d)=>`用紙では${f}度ですが、図からは${d}度です。用紙の値を使っています。記入した医師に確認してください。`,
+ n_edge:'見える範囲がこの検査の端に達しているため、実際の視野はもっと広い可能性があります。より広い範囲の検査が必要です。',
+ n_coarse:'この検査は固視点の近くの点が少なく、10度未満かどうかを区別できません。10-2か動的視野検査が必要です。',
+ n_islands:(s,j)=>`見える範囲が分かれています。合計すると${s}度、固視点を含む範囲だけでは${j}度です。どちらを使うかは規程にありません。`,
+ n_near:c=>`${c}度をわずかに超えています。点で測る検査は実際の視野より少し広く出やすいため、動的視野検査で確かめてください。`,
+ e_needSlash:'分数は 20/200 のように「/」を入れてください。', e_badNumber:'数値として読み取れません。', e_hasSlash:'分数のようです。上で分数視力を選ぶか、値を確かめてください。', e_zero:'小数視力は0より大きい値です。CF、HM、LP、NLPと書かれているときは一覧から選んでください。', e_range:'視力としてあり得ない範囲です。数値と種類を確認してください。', e_deg:'0から200までの角度を入れてください。',
+ disc:'拘束力のない参考結果です。IBTAのクラスでもprovisional classでもありません。国内クラスは各国の競技団体が決めます。',
+ copyB:'結果をコピー', clearB:'すべて消す', copied:'コピーしました。', copyFail:'ブラウザがコピーを許可しませんでした。', cleared:'消去しました。',
+ crH:'使っている基準', cClass:'クラス', cDec:'小数視力の目安', above:'2.7以上', below:'0.4以下',
+ cr0:'右眼と左眼のうち良いほうを使います。良いほうの視力と広いほうの視野を、左右の眼が違っても組み合わせます。', cr1:'視野の直径が40度未満なら1段階、10度未満なら2段階、上のクラスになります。', cr2:'視野でB1になることはありません。B1は視力だけで決まります。', cr3:'小数・分数視力はlogMARに換算します。クラスの基準が0.1単位なので、すべての値を小数1桁に四捨五入してから当てはめます。', cr4:'指数弁と手動弁はB2、光覚弁と光覚なしはB1として扱います。',
+ priv:'計算はすべてこのブラウザ内で行い、送信も保存もしません。氏名は入力しないでください。', src:'測定点の配置は、視野の最大直径ツールから読み込んでいます。'
+}};
+const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg';
+const el = (n, a = {}, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.append(e); return e; };
+let L = 'en', t = S.en, liveT, last = [];
+const NUM = ['logmar', 'fraction', 'decimal'], WORDS = ['cf', 'hm', 'lp', 'nlp'], EYES = ['R', 'L', 'B'], CHARTS = { R: ['10-2', '24-2', '30-2', 'ff120'], L: ['10-2', '24-2', '30-2', 'ff120'], B: ['esterman'] };
+const opts = a => a.map(([v, k]) => `<option value="${v}" data-t="${k}"></option>`).join('');
+const radios = (n, a) => a.map(k => `<label><input type="radio" name="${n}" id="${n}-${k}" value="${k}"><span data-t="${k}"></span></label>`).join('');
+const low = e => L === 'en' ? t['eye' + e].toLowerCase() : t['eye' + e], eyeName = e => t['eye' + e];
+const picked = n => document.querySelector(`[name=${n}]:checked`)?.value || null;
+$('units').innerHTML = radios('unit', NUM);
+$('equip').innerHTML = radios('eq', ['goldmann', 'humphrey', 'octopus']);
+$('asb').innerHTML = radios('mx', ['a10000', 'a4000', 'other_']);
+
+// ---------- The two rows of the form: right eye, left eye, binocular ----------
+$('vaCols').innerHTML = EYES.map(e => `<fieldset><legend data-t="eye${e}"></legend>
+  <select id="kind-${e}">${opts([['', 'number'], ...WORDS.map(k => [k, k])])}</select>
+  <div id="num-${e}"><label class="f" for="va-${e}" id="val-${e}"></label>
+  <input type="text" id="va-${e}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="vae-${e}"></div>
+  <p class="err" id="vae-${e}" hidden></p></fieldset>`).join('');
+$('vfCols').innerHTML = EYES.map(e => `<fieldset><legend id="degl-${e}" data-t="eye${e}"></legend>
+  <input type="text" id="deg-${e}" inputmode="decimal" autocomplete="off" aria-describedby="dege-${e}"><p class="err" id="dege-${e}" hidden></p></fieldset>`).join('');
+
+// ---------- Charts, one per eye and one for both eyes ----------
+$('vfEyes').innerHTML = EYES.map(e => `<fieldset class="eye"><legend data-t="eye${e}"></legend>
+  <label class="f" for="test-${e}" data-t="testL"></label><select id="test-${e}">${opts([['', 'choose'], ...CHARTS[e].filter(k => CORE.TESTS[k] || CORE.TESTS[k + e.toLowerCase()]).map(k => [k, k])])}</select>
+  <div class="gap" id="pts-${e}" hidden><p class="hint" id="maph-${e}" data-t="mapHint"></p>
+  <div class="tools"><button type="button" id="all-${e}" data-t="allB"></button><button type="button" id="none-${e}" data-t="noneB"></button><button type="button" id="undo-${e}" data-t="undoB"></button><button type="button" id="img-${e}" data-t="imgB" hidden></button></div>
+  <div class="map"><div class="pan"><svg id="map-${e}" role="group" aria-describedby="maph-${e}"></svg></div>
+  <div class="key" aria-hidden="true"><span><i class="on"></i><span data-t="kSeen"></span></span><span><i></i><span data-t="kNot"></span></span><span><i class="ln"></i><span data-t="kLine"></span></span></div></div></div></fieldset>`).join('');
+
+// ---------- Map ----------
+const cellCache = {};
+function cells(id) {
+  if (cellCache[id]) return cellCache[id];
+  const T = CORE.TESTS[id];
+  return cellCache[id] = T.pts.map(p => {
+    if (T.cell) { const h = T.cell; return [[p.x - h, p.y - h], [p.x + h, p.y - h], [p.x + h, p.y + h], [p.x - h, p.y + h]]; }
+    let poly = Array.from({ length: 72 }, (_, i) => [T.edge * Math.cos(i * Math.PI / 36), T.edge * Math.sin(i * Math.PI / 36)]);
+    for (const q of T.pts) {
+      if (q === p || !poly.length) continue;
+      const nx = q.x - p.x, ny = q.y - p.y, m = (q.x ** 2 + q.y ** 2 - p.x ** 2 - p.y ** 2) / 2, out = [];
+      poly.forEach((a, i) => {
+        const b = poly[(i + 1) % poly.length], da = a[0] * nx + a[1] * ny - m, db = b[0] * nx + b[1] * ny - m;
+        if (da <= 0) out.push(a);
+        if ((da < 0 && db > 0) || (da > 0 && db < 0)) { const s = da / (da - db); out.push([a[0] + s * (b[0] - a[0]), a[1] + s * (b[1] - a[1])]); }
+      });
+      poly = out;
+    }
+    return poly;
+  });
+}
+const place = p => [p.x && `${Math.abs(p.x)}° ${p.x > 0 ? t.right : t.left}`, p.y && `${Math.abs(p.y)}° ${p.y > 0 ? t.up : t.down}`].filter(Boolean).join(', ');
+function FieldMap(eye) {
+  const svg = $('map-' + eye), store = {};           // marks per test, kept in memory only while the page is open
+  let test = null, seen = [], touched = false, past = [], focusI = 0, paint = null, mouseDone = false, res = null;
+  const dots = () => svg.querySelectorAll('.pt'), layer = k => svg.querySelector('.' + k);
+  function draw() {
+    if (!test) return;
+    const T = CORE.TESTS[test], R = T.limit, H = test === 'esterman' ? 61 : R;
+    svg.replaceChildren();
+    svg.setAttribute('viewBox', `${-R} ${-H} ${2 * R} ${2 * H}`);
+    svg.setAttribute('aria-label', t.mapName(eyeName(eye), t[test.replace(/[rl]$/, '')]));
+    const step = R < 15 ? 5 : 10, fs = R / 26;
+    const g = el('g', { 'aria-hidden': 'true' }, svg);
+    for (let r = step; r <= Math.min(R, 60); r += step) el('circle', { cx: 0, cy: 0, r, class: 'ring' }, g);
+    el('line', { x1: -R, x2: R, y1: 0, y2: 0, class: 'ring' }, g); el('line', { y1: -H, y2: H, x1: 0, x2: 0, class: 'ring' }, g);
+    el('g', { class: 'cellsG', 'aria-hidden': 'true' }, svg);
+    for (let r = step; r < Math.min(R, 60); r += step) if (R < 40 || r % 20 === 0) { const x = el('text', { x: fs * .25, y: -r - fs * .25, 'font-size': fs }, g); x.textContent = r + '°'; }
+    const rad = { '10-2': .42, '30-2': 1.25, '24-2r': 1.2, '24-2l': 1.2, esterman: 1.5, ff120r: 1.05, ff120l: 1.05 }[test];
+    T.pts.forEach((p, i) => {
+      const n = el('g', { class: 'pt', role: 'checkbox', 'data-i': i, tabindex: i === focusI ? 0 : -1, 'aria-checked': !!seen[i], 'aria-label': place(p) }, svg);
+      el('circle', { cx: p.x, cy: -p.y, r: rad * 1.95, class: 'hit' }, n);
+      el('circle', { cx: p.x, cy: -p.y, r: rad * 1.45, class: 'foc' }, n);
+      el('circle', { cx: p.x, cy: -p.y, r: rad, class: 'dot' }, n);
+    });
+    el('g', { class: 'over', 'aria-hidden': 'true' }, svg);
+    show();
+  }
+  function show() {
+    res = CORE.diameter(test, seen);
+    dots().forEach((n, i) => n.setAttribute('aria-checked', !!seen[i]));
+    const G = layer('cellsG'), O = layer('over'), C = cells(test);
+    G.replaceChildren(); O.replaceChildren();
+    C.forEach((c, i) => { if (seen[i] && c.length) el('path', { class: 'cell', d: 'M' + c.map(q => `${q[0].toFixed(3)} ${(-q[1]).toFixed(3)}`).join('L') + 'Z' }, G); });
+    if (res.angle !== null) {
+      const a = res.angle * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+      for (const [u, v] of res.segs) el('line', { class: 'chord', x1: u * c, y1: -u * s, x2: v * c, y2: -v * s }, O);
+    }
+    const f = CORE.TESTS[test].limit / 45;
+    el('line', { class: 'fix', x1: -f, x2: f, y1: 0, y2: 0 }, O); el('line', { class: 'fix', y1: -f, y2: f, x1: 0, x2: 0 }, O);
+    $('undo-' + eye).disabled = !past.length;
+  }
+  const changed = () => { show(); update(); };
+  const remember = () => { past.push([seen.slice(), touched]); if (past.length > 200) past.shift(); };
+  function setPoint(i, v) { if (seen[i] === v) return; seen[i] = v; touched = true; changed(); }
+  function near(e) {                                 // the test point closest to the pointer, if it is close enough
+    const m = svg.getScreenCTM(); if (!m) return -1;
+    const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    let k = -1, best = Math.max(CORE.TESTS[test].limit / 22, 12 / m.a);
+    CORE.TESTS[test].pts.forEach((p, i) => { const d = Math.hypot(p.x - q.x, -p.y - q.y); if (d < best) { best = d; k = i; } });
+    return k;
+  }
+  function moveTo(i, focus = true) {
+    const all = dots(); all[focusI]?.setAttribute('tabindex', -1); focusI = i; all[i].setAttribute('tabindex', 0); if (focus) all[i].focus();
+  }
+  svg.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button) return;
+    const i = near(e); if (i < 0) return;
+    remember(); paint = !seen[i]; mouseDone = true; setPoint(i, paint);
+  });
+  svg.addEventListener('pointermove', e => { if (paint === null) return; if (!(e.buttons & 1)) { paint = null; return; } const i = near(e); if (i >= 0) setPoint(i, paint); });
+  addEventListener('pointerup', () => { paint = null; });
+  svg.addEventListener('click', e => {
+    const key = e.detail === 0 && e.target.closest('.pt'), i = key ? +key.dataset.i : near(e);   // detail 0: a screen reader's click
+    if (i < 0) { mouseDone = false; return; }
+    if (!mouseDone) { remember(); setPoint(i, !seen[i]); }
+    mouseDone = false; moveTo(i, false);
+  });
+  svg.addEventListener('keydown', e => {
+    const n = e.target.closest('.pt'); if (!n) return;
+    const i = +n.dataset.i, P = CORE.TESTS[test].pts, p = P[i];
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); remember(); setPoint(i, !seen[i]); return; }
+    const d = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (!d) return;
+    e.preventDefault(); let best = -1, bs = Infinity;
+    P.forEach((q, k) => { const a = (q.x - p.x) * d[0] + (q.y - p.y) * d[1], b = Math.abs((q.x - p.x) * d[1]) + Math.abs((q.y - p.y) * d[0]); if (a > 1e-9 && a + 3 * b < bs) { bs = a + 3 * b; best = k; } });
+    if (best >= 0) moveTo(best);
+  });
+  const fill = v => { remember(); seen = seen.map(() => v); touched = true; changed(); };
+  $('all-' + eye).onclick = () => fill(true); $('none-' + eye).onclick = () => fill(false);
+  $('undo-' + eye).onclick = () => { const h = past.pop(); if (h) { [seen, touched] = h; changed(); } };
+  // Saving an image needs a normal browser tab, so the button stays hidden inside a frame
+  if (self === top) { $('img-' + eye).hidden = false; $('img-' + eye).onclick = () => saveImage(svg, `${test}-${eye}`); }
+  return {
+    pick(k) {
+      if (test) store[test] = [seen, touched, past];
+      test = k; if (!k) return;
+      [seen, touched, past] = store[k] || [CORE.TESTS[k].pts.map(() => false), false, []]; focusI = 0; draw();
+    },
+    draw, clear() { for (const k in store) delete store[k]; const k = test; test = null; past = []; if (k) this.pick(k); },
+    get: () => test && touched ? { type: 'points', test, res } : null, count: () => t.pts(res.count, seen.length)
+  };
+}
+function saveImage(svg, name) {
+  const c = svg.cloneNode(true), [, , w, h] = svg.getAttribute('viewBox').split(' ').map(Number), W = 1200, H = Math.round(W * h / w);
+  c.setAttribute('xmlns', NS); c.setAttribute('width', W); c.setAttribute('height', H);
+  c.querySelectorAll('.pt').forEach(n => { n.querySelector('.dot').setAttribute('style', n.getAttribute('aria-checked') === 'true' ? 'fill:#e2f33c' : 'fill:#083a58;stroke:#d6e6ef;stroke-width:.2'); });
+  el('style', {}, c).textContent = `.ring{fill:none;stroke:#5f93b3;stroke-width:${w / 900}}.cell{fill:#e2f33c;fill-opacity:.2}.hit,.foc{fill:none}.chord{stroke:#fff;stroke-width:${w / 250}}.fix{stroke:#ff8f6b;stroke-width:${w / 330}}text{fill:#cfe3ee;font-family:sans-serif}`;
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)], { type: 'image/svg+xml' })), im = new Image();
+  im.onload = () => { const k = document.createElement('canvas'); k.width = W; k.height = H; const x = k.getContext('2d'); x.fillStyle = '#0a4a70'; x.fillRect(0, 0, W, H); x.drawImage(im, 0, 0); URL.revokeObjectURL(url);
+    k.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `visual-field-${name}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }); };
+  im.src = url;
+}
+
+// ---------- Result ----------
+const f2 = v => { const r = Math.round(v * 100) / 100; return Math.abs(r * 10 - Math.round(r * 10)) < 1e-9 ? r.toFixed(1) : r.toFixed(2); };
+const sig = v => String(+v.toPrecision(2));
+function err(id, input, msg) { $(id).textContent = msg || ''; $(id).hidden = !msg; input.setAttribute('aria-invalid', !!msg); }
+const maps = {};
+function readField(e) {
+  const typed = CORE.fieldBands({ type: 'direct', text: $('deg-' + e).value }), drawn = CORE.fieldBands($('test-' + e).value ? maps[e].get() : null);
+  err('dege-' + e, $('deg-' + e), typed.state === 'error' ? t.e_deg : '');
+  const got = maps[e].get(), chart = drawn.state === 'ok' ? { ...drawn, test: got.test, res: got.res } : null;
+  if (typed.state === 'empty' && chart) return chart;
+  return { ...typed, clash: typed.state === 'ok' && chart && !chart.bands.includes(typed.bands[0]) ? chart.d.toFixed(1) : null };
+}
+function seenRule() {
+  const q = picked('eq'), m = picked('mx');
+  $('asbBox').hidden = !q || q === 'goldmann'; $('asbOther').hidden = m !== 'other_';
+  const asb = m === 'a10000' ? 10000 : m === 'a4000' ? 4000 : m === 'other_' ? +CORE.normalise($('asb-v').value) || null : q === 'humphrey' ? 10000 : null;
+  const d = asb && CORE.seenFrom(asb);
+  $('seenRule').textContent = !q ? t.s_none : q === 'goldmann' ? t.s_gold : d === null || !asb ? t.s_asb : t.s_db(d);
+}
+function update() {
+  seenRule();
+  const va = {}, vf = {}, facts = [], notes = [], unit = picked('unit');
+  for (const e of EYES) {
+    const kind = $('kind-' + e).value, v = va[e] = CORE.acuity($('va-' + e).value, kind || unit);
+    $('num-' + e).hidden = !!kind; $('val-' + e).textContent = t['v_' + (unit || 'none')];
+    $('kind-' + e).setAttribute('aria-label', t.kindN(eyeName(e)));
+    $('va-' + e).setAttribute('aria-label', `${eyeName(e)}${t.sep}${t.withC}${t.sep}${t['v_' + (unit || 'none')]}`);
+    $('deg-' + e).setAttribute('aria-label', `${eyeName(e)}${t.sep}${t.degRow}`);
+    err('vae-' + e, $('va-' + e), v.state === 'error' ? t['e_' + v.code] : '');
+    vf[e] = readField(e);
+  }
+  const lost = [...new Set(CORE.MISSING.map(k => k.replace(/[rl]$/, '')))];
+  $('noChart').hidden = !lost.length; $('noChart').textContent = lost.length ? t.noChart(lost.map(k => t[k]).join(', ')) : '';
+  const r = CORE.evaluate(va, vf), ok = r.state === 'one' || r.state === 'several', eyes = EYES.filter(e => vf[e].state === 'ok');
+  const waiting = !unit && EYES.some(e => !$('kind-' + e).value && $('va-' + e).value.trim());
+  let big, lead;
+  if (r.state === 'one') { big = r.classes[0]; lead = t.one(big); }
+  else if (r.state === 'several') { big = t.nd; lead = t.sev(t.list(r.classes)); }
+  else { big = t.none; lead = r.state === 'error' ? t.errL : waiting ? t.unitN : r.missing.length === 1 ? t.numN(eyeName(r.missing[0])) : t.noneL; }
+  for (const e of EYES) {
+    const v = va[e]; if (v.state !== 'ok') continue;
+    const mark = !ok ? '' : r.used === e && e !== 'B' ? ` (${t.better})` : r.used === 'same' && e === 'L' ? ` (${t.same})` : '';
+    facts.push([`${t.fVA}${t.sep}${low(e)}`, `${v.logmar === null ? t[v.unit] : t.conv(v.logmar.toFixed(1), f2(v.raw), sig(10 ** -v.raw), Math.round(20 * 10 ** v.raw))}${t.sep}${t.vaR(v.cls)}${mark}`]);
+  }
+  const wide = vf.R.state === 'ok' && vf.L.state === 'ok' && vf.R.d !== vf.L.d ? (vf.R.d > vf.L.d ? 'R' : 'L') : null;
+  for (const e of eyes) {
+    const v = vf[e], d = v.res ? v.d.toFixed(1) : String(v.d);
+    facts.push([`${t.fVF}${t.sep}${low(e)}`, `${d}°${t.sep}${v.bands.length > 1 ? t.unclear : t[v.bands[0]]}${v.res ? ` (${maps[e].count()})` : ''}${wide === e ? ` (${t.wider})` : ''}`]);
+    const say = m => notes.push(`${eyeName(e)}: ${m}`);
+    if (v.clash !== null && v.clash !== undefined) say(t.n_chart(v.d, v.clash));
+    if (r.state === 'several') for (const w of v.why) say(w === 'islands' ? t.n_islands(v.d.toFixed(1), v.res.joined.toFixed(1)) : t['n_' + w]);
+    if (v.res) { if (v.d >= 40 && v.d < 46) say(t.n_near(40)); else if (v.d >= 10 && v.d < 12.5 && !/^(24|30)/.test(v.test)) say(t.n_near(10)); }
+  }
+  if (!eyes.length) facts.push([t.fVF, t.noVF]);
+  if (ok) {
+    if (r.used === 'B') notes.unshift(t.n_onlyB);
+    if (!eyes.length) notes.push(r.classes.length > 1 ? t.n_novf : t.n_novfok);
+    else if (r.state === 'several') for (const e of ['R', 'L']) if (vf[e].state !== 'ok' && vf[e === 'R' ? 'L' : 'R'].state === 'ok') notes.push(t.n_oneeye(eyeName(e)));
+    if (r.eyeByEye) notes.push(t.n_eyebyeye);
+    if (r.withBinocular) notes.push(t.n_bino(r.withBinocular));
+  }
+  $('big').textContent = big; $('big').className = r.state === 'one' ? 'big' : 'big sm'; $('lead').textContent = lead;
+  $('facts').replaceChildren(...facts.flatMap(([a, b]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; return [x, y]; }));
+  $('notes').replaceChildren(...notes.map(n => { const x = document.createElement('li'); x.textContent = n; return x; }));
+  $('notes').hidden = !notes.length; $('copy').disabled = !ok;
+  criteria(ok ? va[r.used === 'same' ? 'R' : r.used].cls : null);
+  $('toast').textContent = '';
+  last = [big, lead, ...facts.map(f => f.join(': ')), ...notes];
+  clearTimeout(liveT); liveT = setTimeout(() => { const m = `${big}. ${lead}`; if ($('live').textContent !== m) $('live').textContent = m; }, 700);
+}
+function criteria(c) {
+  const key = c && c.join('/'), rows = [['B1', t.above, '<0.0025'], ['B2', '1.5 – 2.6', '0.03 – 0.0025'], ['B3', '1.0 – 1.4', '0.1 – 0.04'], ['B4', '0.5 – 0.9', '0.32 – 0.125'], ['NE', t.below, '>0.32']];
+  $('crit').innerHTML = rows.map(([k, l, d]) => `<tr${k === key ? ' class="here" aria-current="true"' : ''}><th scope="row">${k}</th><td>${l}</td><td>${d.replace('<', '&lt;').replace('>', '&gt;')}</td></tr>`).join('');
+}
+function setLang(l) {
+  L = l; t = S[l]; document.documentElement.lang = l;
+  document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t[e.dataset.t]; });
+  $('lang').textContent = t.other; $('lang').lang = t.otherLang; $('toast').textContent = '';
+  for (const e in maps) maps[e].draw();
+  update();
+}
+for (const e of EYES) maps[e] = FieldMap(e);
+const showTest = e => {
+  const k = $('test-' + e).value; $('pts-' + e).hidden = !k;
+  maps[e].pick(!k ? null : k === 'ff120' || k === '24-2' ? k + e.toLowerCase() : k);
+};
+for (const e of EYES) {
+  $('kind-' + e).onchange = $('va-' + e).oninput = $('deg-' + e).oninput = update;
+  $('test-' + e).onchange = () => { showTest(e); update(); };
+}
+document.querySelectorAll('[name=unit],[name=eq],[name=mx]').forEach(x => x.onchange = update); $('asb-v').oninput = update;
+$('lang').onclick = () => setLang(L === 'en' ? 'ja' : 'en');
+$('copy').onclick = async () => {
+  const text = [t.title, ...last.filter(Boolean), t.disc, 'IBTA Classification Rules and Procedures 2024 v2'].join('\n');
+  try { await navigator.clipboard.writeText(text); $('toast').textContent = t.copied; } catch { $('toast').textContent = t.copyFail; }
+};
+$('clear').onclick = () => {
+  for (const e of EYES) { $('va-' + e).value = $('deg-' + e).value = $('kind-' + e).value = $('test-' + e).value = ''; maps[e].clear(); showTest(e); }
+  document.querySelectorAll('input[type=radio]').forEach(x => x.checked = false); $('asb-v').value = '';
+  update(); $('toast').textContent = t.cleared; $('unit-logmar').focus();
+};
+setLang('en');
+}
+</script>
+</body>
+</html>
